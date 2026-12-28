@@ -79,6 +79,8 @@ aoc() {
   load aoc_char_dev
   [[ -w $node/firmware ]] || fail "the AoC core did not bind"
   date -u -Is > "$loaded"
+  # omamobile-sensors waits on this shared marker for its 15 s settle window.
+  mkdir -p /run/omamobile && cp "$loaded" /run/omamobile/aoc-firmware-loaded
   echo "$fwname" > "$node/firmware" || fail "firmware load request failed"
   local stable=0
   for _ in $(seq 150); do

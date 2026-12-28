@@ -30,7 +30,7 @@ are never placed on Linux's write allow-list.
 - Cameras: the kernel camera support and libcamera's komodo tuning are
   separate pull requests.
 - Fingerprint: `omamobile-fingerprint`, separately.
-- Sensors beyond what the AoC's USF serves; GNSS fix unverified.
+- GNSS fix unverified.
 - The fuel gauge's model, so the battery percentage is an estimate after the
   gauge's power-on reset.
 - Wi-Fi ASPM L1 is opt-in (see Idle power).
@@ -100,6 +100,16 @@ script refuses, before anything loads, when the running release is not
 listed; a new kernel needs its own line. The generic
 `omamobile-modem.service` stays off on komodo while this script is
 installed.
+
+## Sensors
+
+`omamobile-sensors` is in the descriptor's `ROOTFS_PACKAGES`. Google's
+sensor registry comes from `/vendor/etc/sensors/registry/` to
+`/usr/share/omamobile/sensors/registry/` and is never shipped.
+`80-omamobile-komodo-sensors.rules` starts `omamobile-sensor-proxy.service`
+when `/dev/acd-com.google.usf` appears. `komodo-aoc-start` copies its
+firmware-loaded stamp to `/run/omamobile/aoc-firmware-loaded` before the
+firmware write, which the proxy waits on for its 15 s settle window.
 
 ## Offline package checks
 

@@ -6,7 +6,7 @@ pkgdesc="Experimental Pixel 9 Pro XL first-light support"
 arch=(aarch64)
 url="https://github.com/omamobile/omamobile"
 license=(MIT)
-depends=(bash iproute2 kmod pciutils systemd alsa-utils f2fs-tools)
+depends=(bash iproute2 kmod pciutils systemd alsa-utils f2fs-tools 'omamobile-sensors>=0.2.3')
 provides=(omamobile-device)
 conflicts=(omamobile-device)
 backup=(etc/pacman.d/omamobile-mirrorlist)
@@ -54,6 +54,8 @@ package() {
     "$pkgdir/usr/lib/udev/rules.d/20-omamobile-torch.rules"
   install -Dm644 "$startdir/vendor/udev/rules.d/72-omamobile-feedbackd.rules" \
     "$pkgdir/usr/lib/udev/rules.d/72-omamobile-feedbackd.rules"
+  install -Dm644 "$startdir/vendor/udev/rules.d/80-omamobile-komodo-sensors.rules" \
+    "$pkgdir/usr/lib/udev/rules.d/80-omamobile-komodo-sensors.rules"
   install -Dm644 "$startdir/vendor/systemd/system.conf.d/10-komodo-watchdog.conf" \
     "$pkgdir/usr/lib/systemd/system.conf.d/10-komodo-watchdog.conf"
   install -Dm644 "$startdir/vendor/systemd/sleep.conf.d/10-omamobile.conf" \

@@ -20,7 +20,7 @@ else
   printf 'skip - full-repository descriptor, overlay, and DTBO-source checks (standalone package build)\n'
 fi
 
-bash -n PKGBUILD bin/omamobile-komodo-root-ready bin/omamobile-komodo-gpu-start bin/omamobile-komodo-haptics-start bin/omamobile-komodo-idle-power vendor/systemd/system-sleep/omamobile-komodo-nfc test/nfc-sleep || fail "package scripts parse"
+bash -n PKGBUILD bin/omamobile-komodo-root-ready bin/omamobile-komodo-gpu-start bin/omamobile-komodo-haptics-start bin/omamobile-komodo-idle-power bin/komodo-aoc-start vendor/systemd/system-sleep/omamobile-komodo-nfc test/nfc-sleep || fail "package scripts parse"
 grep -q '^check()' PKGBUILD || fail "PKGBUILD runs this test"
 pass "package scripts parse and PKGBUILD enables the check"
 
@@ -66,6 +66,7 @@ for path in \
   usr/lib/systemd/user/wireplumber.service.d/50-omamobile-komodo-speaker-cal.conf \
   usr/lib/udev/rules.d/20-omamobile-torch.rules \
   usr/lib/udev/rules.d/72-omamobile-feedbackd.rules \
+  usr/lib/udev/rules.d/80-omamobile-komodo-sensors.rules \
   usr/lib/modprobe.d/omamobile-komodo-haptics.conf \
   usr/lib/systemd/system.conf.d/10-komodo-watchdog.conf \
   usr/lib/systemd/sleep.conf.d/10-omamobile-komodo.conf \
@@ -187,3 +188,29 @@ grep -qE "^depends=\(.*\bf2fs-tools\b" PKGBUILD || fail "the speaker calibration
 test/speaker-cal >/dev/null || fail "test/speaker-cal"
 test/speaker-cal-wait >/dev/null || fail "test/speaker-cal-wait"
 pass "the speaker calibration: installed, not enabled, after the AoC; WirePlumber waits; its tests pass"
+
+# The sensor proxy rule: the USF node pulls in the proxy, nothing else.
+sr=vendor/udev/rules.d/80-omamobile-komodo-sensors.rules
+grep -qx 'ACTION!="remove", KERNEL=="acd-com.google.usf", TAG+="systemd", ENV{SYSTEMD_WANTS}+="omamobile-sensor-proxy.service"' "$sr" \
+  || fail "the sensor rule pulls in the proxy when the USF node appears"
+[[ $(grep -cv '^#' "$sr") -eq 1 ]] || fail "the sensor rule has one rule line"
+! grep -qE 'MOUNT_MATRIX|IIO_SENSOR_PROXY' "$sr" || fail "komodo has no iio sensors: no matrix or iio-sensor-proxy keys"
+cmp -s "$sr" "$tmp/pkg/usr/lib/udev/rules.d/80-omamobile-komodo-sensors.rules" \
+  || fail "the sensor rule is staged"
+if command -v udevadm >/dev/null && udevadm --help | grep -c '  verify ' >/dev/null; then
+  udevadm verify "$sr" || fail "udev accepts the sensor rule"
+fi
+grep -q '^ROOTFS_PACKAGES="omamobile-sensors"$' device.conf || fail "the descriptor installs omamobile-sensors"
+grep -qE "^depends=\(.*'omamobile-sensors>=0.2.3'" PKGBUILD || fail "the package depends on omamobile-sensors"
+pass "the sensor proxy starts when the USF node appears"
+
+# komodo-aoc-start writes the shared AoC marker omamobile-sensors waits on,
+# after its own loaded stamp and before the firmware write.
+loaded_line=$(grep -nF 'date -u -Is > "$loaded"' bin/komodo-aoc-start | cut -d: -f1)
+copy_line=$(grep -nF 'cp "$loaded" /run/omamobile/aoc-firmware-loaded' bin/komodo-aoc-start | cut -d: -f1)
+fw_line=$(grep -nF 'echo "$fwname" > "$node/firmware"' bin/komodo-aoc-start | cut -d: -f1)
+[[ -n $loaded_line && -n $copy_line && -n $fw_line && $loaded_line -lt $copy_line && $copy_line -lt $fw_line ]] \
+  || fail "komodo-aoc-start writes /run/omamobile/aoc-firmware-loaded before loading firmware"
+grep -qF 'mkdir -p /run/omamobile && cp "$loaded" /run/omamobile/aoc-firmware-loaded' bin/komodo-aoc-start \
+  || fail "the shared AoC marker directory is created before the copy"
+pass "komodo-aoc-start writes /run/omamobile/aoc-firmware-loaded before loading firmware"
